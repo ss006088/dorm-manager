@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dorm.mapper.DormMemberMapper">
+    <select id="selectByDormId" resultType="DormMember">
+        select * from dorm_member where dorm_id = #{dormId} order by bed_no
+    </select>
+    <select id="selectByAccount" resultType="DormMember">
+        select * from dorm_member where account = #{account} limit 1
+    </select>
+    <select id="countByDormId" resultType="int">
+        select count(*) from dorm_member where dorm_id = #{dormId}
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into dorm_member(dorm_id,name,account,student_no,major,bed_no,gender,role,email,phone,join_time)
+        values(#{dormId},#{name},#{account},#{studentNo},#{major},#{bedNo},#{gender},#{role},#{email},#{phone},#{joinTime})
+    </insert>
+    <update id="update">
+        update dorm_member set name=#{name},student_no=#{studentNo},major=#{major},bed_no=#{bedNo},
+        gender=#{gender},role=#{role},email=#{email},phone=#{phone} where id=#{id}
+    </update>
+    <delete id="deleteById">
+        delete from dorm_member where id = #{id}
+    </delete>
+</mapper>

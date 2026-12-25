@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>宿舍成员</title>
+    <link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div id="loading-mask">
+    <div class="loading-spinner"></div>
+    <div class="loading-text">数据加载中...</div>
+</div>
+
+<div class="layout">
+    <aside class="aside">
+        <div class="aside-head">宿舍小管家</div>
+        <nav class="menu">
+            <div class="menu-item" data-page="home" onclick="goPage('home')">首页概览</div>
+            <div class="menu-item" data-page="member" onclick="goPage('member')">宿舍成员</div>
+            <div class="menu-item" data-page="goods" onclick="goPage('goods')">公共物资</div>
+            <div class="menu-item" data-page="bill" onclick="goPage('bill')">AA记账</div>
+            <div class="menu-item" data-page="duty" onclick="goPage('duty')">值日排班</div>
+            <div class="menu-item" data-page="repair" onclick="goPage('repair')">宿舍报修</div>
+        </nav>
+        <div class="aside-foot"></div>
+    </aside>
+    <main class="main">
+        <div class="breadcrumb">首页 / 宿舍成员</div>
+
+        <div class="stat-row">
+            <div class="stat-card"><div class="stat-label">在册成员</div><div class="stat-num" id="stat-all">0</div><div class="stat-sub" id="sub-all"></div></div>
+            <div class="stat-card"><div class="stat-label">舍长</div><div class="stat-num" id="stat-leader">0</div><div class="stat-sub">负责成员与排班维护</div></div>
+            <div class="stat-card"><div class="stat-label">男生人数</div><div class="stat-num" id="stat-male">0</div><div class="stat-sub" id="sub-gender"></div></div>
+            <div class="stat-card"><div class="stat-label">专业方向</div><div class="stat-num" id="stat-major">0</div><div class="stat-sub">按成员专业去重统计</div></div>
+        </div>
+
+        <div class="card">
+            <div class="page-title">宿舍成员管理</div>
+            <div class="toolbar">
+                <button type="button" class="btn btn-primary btn-sm leader-only" onclick="openAdd()">+ 添加成员</button>
+                <span style="font-size:13px;color:#888;">床位与成员信息以本宿舍为准，满员后不能再添加</span>
+            </div>
+            <table>
+                <thead><tr><th>姓名</th><th>学号</th><th>专业</th><th>床位</th><th>性别</th><th>角色</th><th>联系方式</th><th>邮箱</th><th>入住时间</th><th>操作</th></tr></thead>
+                <tbody id="table-body"></tbody>
+            </table>
+        </div>
+    </main>
+</div>
+
+<div class="mask" id="mask">
+    <div class="dialog">
+        <div class="dialog-title">添加成员</div>
+        <div class="form-item">
+            <label>姓名</label>
+            <input id="m_name" placeholder="请输入姓名">
+            <div class="field-error" id="err-name"></div>
+        </div>
+        <div class="form-item">
+            <label>学号</label>
+            <input id="m_no" placeholder="请输入学号">
+            <div class="field-error" id="err-no"></div>
+        </div>
+        <div class="form-item"><label>专业</label><input id="m_major" placeholder="如：软件工程"></div>
+        <div class="form-item"><label>床位</label><input id="m_bed" placeholder="如：5号床"></div>
+        <div class="form-item"><label>性别</label>
+            <select id="m_gender"><option>男</option><option>女</option></select>
+        </div>
+        <div class="form-item">
+            <label>联系方式</label>
+            <input id="m_phone" placeholder="11 位手机号，可不填">
+            <div class="field-error" id="err-phone"></div>
+        </div>
+        <div class="form-item"><label>邮箱</label><input id="m_email" placeholder="可不填"></div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-plain" onclick="closeMask()">取消</button>
+            <button type="button" class="btn btn-primary" onclick="saveMember()">保存</button>
+        </div>
+    </div>
+</div>
+<script src="common.js"></script>
+<script>
+    requireLogin();
+    renderShell('member');
+
+    var members = [];
+    var maxCount = 6;
+
+    function loadAll() {
+        showLoading();
+        Promise.all([apiGet('/api/member/list'), apiGet('/api/info')]).then(function (res) {
+            members = res[0] || [];
+            maxCount = (res[1] && res[1].maxCount) || 6;
+            render();
+            hideLoading();
+        }, failTip);
+    }
+
+    function render() {
+        var tb = document.getElementById('table-body');
+        if (!members.length) {
+            tb.innerHTML = emptyRow(10, '暂无成员，先添加室友');
+        } else {
+            tb.innerHTML = members.map(function (m) {
+                return '<tr>'
+                    + '<td>' + escapeHtml(m.name) + '</td>'
+                    + '<td>' + escapeHtml(m.studentNo || '-') + '</td>'
+                    + '<td>' + escapeHtml(m.major || '-') + '</td>'
+                    + '<td>' + escapeHtml(m.bedNo || '待分配') + '</td>'
+                    + '<td>' + escapeHtml(m.gender || '-') + '</td>'
+                    + '<td>' + (m.role === '舍长' ? '<span class="tag tag-blue">舍长</span>' : '<span class="tag tag-gray">成员</span>') + '</td>'
+                    + '<td>' + escapeHtml(m.phone || '-') + '</td>'
+                    + '<td>' + escapeHtml(m.email || '-') + '</td>'
+                    + '<td>' + escapeHtml(m.joinTime || '-') + '</td>'
+                    + '<td><button type="button" class="btn btn-plain btn-sm leader-only" onclick="del(' + m.id + ')">删除</button></td>'
+                    + '</tr>';
+            }).join('');
+        }
+        // 非舍长也要隐藏后渲染出来的删除按钮
+        if (!isLeader()) {
+            var btns = tb.querySelectorAll('.leader-only');
+            for (var i = 0; i < btns.length; i++) { btns[i].style.display = 'none'; }
+        }
+        var maleCount = members.filter(function (m) { return m.gender === '男'; }).length;
+        document.getElementById('stat-all').innerText = members.length + ' 人';
+        document.getElementById('sub-all').innerText = '上限 ' + maxCount + ' 人，剩余 ' + Math.max(maxCount - members.length, 0) + ' 个床位';
+        document.getElementById('stat-leader').innerText = members.filter(function (m) { return m.role === '舍长'; }).length + ' 人';
+        document.getElementById('stat-male').innerText = maleCount + ' 人';
+        document.getElementById('sub-gender').innerText = (members.length - maleCount) + ' 名女生';
+        document.getElementById('stat-major').innerText = new Set(members.map(function (m) { return m.major || '未填写'; })).size + ' 个';
+    }
+
+    function clearErrors() {
+        ['err-name', 'err-no', 'err-phone'].forEach(function (id) {
+            document.getElementById(id).innerText = '';
+        });
+    }
+
+    function openAdd() {
+        clearErrors();
+        document.getElementById('m_name').value = '';
+        document.getElementById('m_no').value = '';
+        document.getElementById('m_major').value = '';
+        document.getElementById('m_bed').value = '';
+        document.getElementById('m_phone').value = '';
+        document.getElementById('m_email').value = '';
+        openMask();
+    }
+
+    function saveMember() {
+        clearErrors();
+        var name = val('m_name');
+        var studentNo = val('m_no');
+        var major = val('m_major');
+        var bedNo = val('m_bed');
+        var gender = val('m_gender');
+        var phone = val('m_phone');
+        var email = val('m_email');
+        var ok = true;
+
+        if (!name) { document.getElementById('err-name').innerText = '姓名不能为空'; ok = false; }
+        if (!studentNo) { document.getElementById('err-no').innerText = '学号不能为空'; ok = false; }
+        if (phone && !isPhone(phone)) { document.getElementById('err-phone').innerText = '手机号需为 11 位数字'; ok = false; }
+        if (members.length >= maxCount) { toast('本宿舍已满 ' + maxCount + ' 人'); return; }
+        if (!ok) return;
+
+        var payload = {
+            dormId: myDormId(), name: name, studentNo: studentNo, account: studentNo,
+            major: major, bedNo: bedNo || '待分配', gender: gender, role: '成员',
+            phone: phone, email: email
+        };
+        apiPost('/api/member/add', payload).then(function () {
+            closeMask();
+            toast('添加成功');
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    function del(id) {
+        if (!confirmDel('确定删除该成员吗？历史值日记录会保留，用于统计。')) return;
+        apiDelete('/api/member/delete/' + id).then(function () {
+            toast('删除成功');
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    loadAll();
+</script>
+<div class="toast" id="toast"></div>
+</body>
+</html>

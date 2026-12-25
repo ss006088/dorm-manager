@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>值日排班</title>
+    <link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div id="loading-mask">
+    <div class="loading-spinner"></div>
+    <div class="loading-text">数据加载中...</div>
+</div>
+
+<div class="layout">
+    <aside class="aside">
+        <div class="aside-head">宿舍小管家</div>
+        <nav class="menu">
+            <div class="menu-item" data-page="home" onclick="goPage('home')">首页概览</div>
+            <div class="menu-item" data-page="member" onclick="goPage('member')">宿舍成员</div>
+            <div class="menu-item" data-page="goods" onclick="goPage('goods')">公共物资</div>
+            <div class="menu-item" data-page="bill" onclick="goPage('bill')">AA记账</div>
+            <div class="menu-item" data-page="duty" onclick="goPage('duty')">值日排班</div>
+            <div class="menu-item" data-page="repair" onclick="goPage('repair')">宿舍报修</div>
+        </nav>
+        <div class="aside-foot"></div>
+    </aside>
+    <main class="main">
+        <div class="breadcrumb">首页 / 值日排班</div>
+
+        <div class="stat-row">
+            <div class="stat-card"><div class="stat-label">已完成值日</div><div class="stat-num" id="stat-done">0</div><div class="stat-sub">点完成才计入统计</div></div>
+            <div class="stat-card"><div class="stat-label">待完成值日</div><div class="stat-num" id="stat-todo">0</div><div class="stat-sub">含今天及以后</div></div>
+            <div class="stat-card"><div class="stat-label">今日值日人</div><div class="stat-num" id="stat-today">-</div><div class="stat-sub" id="sub-today"></div></div>
+            <div class="stat-card"><div class="stat-label">换班记录</div><div class="stat-num" id="stat-swap">0</div><div class="stat-sub" id="sub-swap"></div></div>
+        </div>
+
+        <div class="card">
+            <div class="summary-title">排班说明</div>
+            <div class="summary-panel" id="duty-advice">数据加载中...</div>
+            <div class="rule-line">
+                有人临时有事，按下面三步处理：<br>
+                <b>一、换班</b>　在该天排班上点“换班”，选一位在宿舍的室友代班，写清原因。系统记下原值日人，算他欠一次班。<br>
+                <b>二、代班</b>　代班人干完点“完成”，统计里同时记他一次代班，下次排班优先少排他。<br>
+                <b>三、还班</b>　再点“生成一周排班”时，欠班的人自动排在最前面，把欠的一次补回来。<br>
+                两人愿意对调也可以：先换给 B，再把 B 原本那天换给 A，原因里写“对调”。
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="page-title">值日排班管理</div>
+            <div class="toolbar">
+                <button type="button" class="btn btn-primary btn-sm leader-only" onclick="autoDuty()">生成一周排班</button>
+                <button type="button" class="btn btn-plain btn-sm leader-only" onclick="openAdd()">+ 手动安排值日</button>
+                <span style="font-size:13px;color:#888;">已有排班的日期不会重复生成，欠班多、干得少的人优先</span>
+            </div>
+            <table>
+                <thead><tr><th>值日日期</th><th>值日人</th><th>值日事项</th><th>状态</th><th>完成时间</th><th>操作</th></tr></thead>
+                <tbody id="table-body"></tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <div class="page-title">值日统计</div>
+            <table>
+                <thead><tr><th>成员</th><th>床位</th><th>应值次数</th><th>已完成</th><th>欠班</th><th>代班</th></tr></thead>
+                <tbody id="stat-body"></tbody>
+            </table>
+        </div>
+    </main>
+</div>
+
+<div class="mask" id="mask">
+    <div class="dialog">
+        <div class="dialog-title">手动安排值日</div>
+        <div class="form-item">
+            <label>值日日期</label>
+            <input id="d_date" type="date">
+            <div class="field-error" id="err-date"></div>
+        </div>
+        <div class="form-item">
+            <label>值日人</label>
+            <select id="d_user"></select>
+            <div class="field-error" id="err-user"></div>
+        </div>
+        <div class="form-item">
+            <label>值日事项</label>
+            <input id="d_tasks" value="扫地、拖地、倒垃圾">
+        </div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-plain" onclick="closeMask()">取消</button>
+            <button type="button" class="btn btn-primary" onclick="saveDuty()">保存</button>
+        </div>
+    </div>
+</div>
+
+<div class="mask" id="swap-mask">
+    <div class="dialog">
+        <div class="dialog-title">换班</div>
+        <div class="tip" id="swap-info"></div>
+        <div class="form-item">
+            <label>代班人</label>
+            <select id="s_user"></select>
+            <div class="field-error" id="err-suser"></div>
+        </div>
+        <div class="form-item">
+            <label>换班原因</label>
+            <input id="s_reason" placeholder="如：有实验课赶不回来">
+            <div class="field-error" id="err-reason"></div>
+        </div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-plain" onclick="closeSwap()">取消</button>
+            <button type="button" class="btn btn-primary" onclick="saveSwap()">确认换班</button>
+        </div>
+    </div>
+</div>
+<script src="common.js"></script>
+<script>
+    requireLogin();
+    renderShell('duty');
+
+    var duties = [];
+    var stats = [];
+    var members = [];
+    var swapId = null;
+
+    function loadAll() {
+        showLoading();
+        Promise.all([
+            apiGet('/api/duty/list'),
+            apiGet('/api/duty/stats'),
+            apiGet('/api/member/list')
+        ]).then(function (res) {
+            duties = res[0] || [];
+            stats = res[1] || [];
+            members = res[2] || [];
+            render();
+            hideLoading();
+        }, failTip);
+    }
+
+    function statusTag(s) {
+        if (s === 0) return '<span class="tag tag-gray">未完成</span>';
+        if (s === 1) return '<span class="tag tag-green">已完成</span>';
+        return '<span class="tag tag-gray">-</span>';
+    }
+
+    function render() {
+        var tb = document.getElementById('table-body');
+        var today = todayStr();
+        if (!duties.length) {
+            tb.innerHTML = emptyRow(6, '暂无排班，点“生成一周排班”开始');
+        } else {
+            tb.innerHTML = duties.map(function (d) {
+                var swapped = d.originUser && d.originUser !== d.userName;
+                var who = escapeHtml(d.userName) + (swapped ? ' <span class="tag tag-blue">代班</span>' : '');
+                var sub = swapped ? '<div class="cell-sub">由 ' + escapeHtml(d.originUser) + ' 换给 ' + escapeHtml(d.userName) + '</div>' : '';
+                var ops = '';
+                if (d.status === 0 && (isLeader() || me().memberName === d.userName)) {
+                    ops += '<button type="button" class="btn btn-plain btn-sm" onclick="done(' + d.id + ')">完成</button> ';
+                    ops += '<button type="button" class="btn btn-plain btn-sm" onclick="openSwap(' + d.id + ')">换班</button> ';
+                }
+                if (isLeader()) {
+                    ops += '<button type="button" class="btn btn-plain btn-sm" onclick="del(' + d.id + ')">删除</button>';
+                }
+                if (!ops) { ops = '<span style="color:#aaa;">-</span>'; }
+                return '<tr' + (d.dutyDate === today ? ' class="today-row"' : '') + '>'
+                    + '<td>' + escapeHtml(dateWithWeek(d.dutyDate)) + (d.dutyDate === today ? ' <span class="tag tag-green">今天</span>' : '') + '</td>'
+                    + '<td>' + who + sub + '</td>'
+                    + '<td>' + escapeHtml(d.tasks || '-') + '</td>'
+                    + '<td>' + statusTag(d.status) + '</td>'
+                    + '<td>' + escapeHtml(shortTime(d.finishTime)) + '</td>'
+                    + '<td>' + ops + '</td>'
+                    + '</tr>';
+            }).join('');
+        }
+
+        var doneCount = duties.filter(function (d) { return d.status === 1; }).length;
+        var todoCount = duties.filter(function (d) { return d.status === 0; }).length;
+        var swapCount = duties.filter(function (d) { return d.originUser && d.originUser !== d.userName; }).length;
+        var todayDuty = null;
+        for (var i = 0; i < duties.length; i++) {
+            if (duties[i].dutyDate === today) { todayDuty = duties[i]; break; }
+        }
+        document.getElementById('stat-done').innerText = doneCount + ' 次';
+        document.getElementById('stat-todo').innerText = todoCount + ' 次';
+        document.getElementById('stat-today').innerText = todayDuty ? todayDuty.userName : '暂无';
+        document.getElementById('sub-today').innerText = todayDuty
+            ? (todayDuty.originUser !== todayDuty.userName ? '替 ' + todayDuty.originUser + ' 值日' : '按排班正常值日')
+            : '今天没有排班';
+        document.getElementById('stat-swap').innerText = swapCount + ' 次';
+        document.getElementById('sub-swap').innerText = swapCount ? '已记入欠班统计' : '暂无换班';
+
+        document.getElementById('duty-advice').innerText = dutySummaryText(duties, stats);
+        renderStats();
+    }
+
+    function renderStats() {
+        var body = document.getElementById('stat-body');
+        if (!stats.length) {
+            body.innerHTML = emptyRow(6, '暂无成员，先到成员页录入');
+            return;
+        }
+        body.innerHTML = stats.map(function (s) {
+            var owedTag = s.owed > 0 ? '<span class="tag tag-red">欠 ' + s.owed + ' 次</span>' : '<span class="tag tag-gray">无欠班</span>';
+            var helpTag = s.helped > 0 ? '<span class="tag tag-blue">代 ' + s.helped + ' 次</span>' : '<span class="tag tag-gray">0</span>';
+            return '<tr><td>' + escapeHtml(s.name) + '</td><td>' + escapeHtml(s.bedNo || '-') + '</td>'
+                + '<td>' + s.total + ' 次</td><td>' + s.done + ' 次</td><td>' + owedTag + '</td><td>' + helpTag + '</td></tr>';
+        }).join('');
+    }
+
+    function fillUserOptions(selectId, excludeName) {
+        var sel = document.getElementById(selectId);
+        var list = members.filter(function (m) { return m.name !== excludeName; });
+        sel.innerHTML = list.map(function (m) {
+            return '<option value="' + escapeHtml(m.name) + '">' + escapeHtml(m.name)
+                + '（' + escapeHtml(m.bedNo || '待分配') + '）</option>';
+        }).join('');
+        if (!list.length) {
+            sel.innerHTML = '<option value="">没有其他成员可选</option>';
+        }
+    }
+
+    function openAdd() {
+        document.getElementById('err-date').innerText = '';
+        document.getElementById('err-user').innerText = '';
+        document.getElementById('d_date').value = todayStr();
+        document.getElementById('d_tasks').value = '扫地、拖地、倒垃圾';
+        fillUserOptions('d_user', null);
+        openMask();
+    }
+
+    function saveDuty() {
+        document.getElementById('err-date').innerText = '';
+        document.getElementById('err-user').innerText = '';
+        var dutyDate = val('d_date');
+        var userName = val('d_user');
+        var tasks = val('d_tasks');
+        var ok = true;
+        if (!dutyDate) { document.getElementById('err-date').innerText = '请选择值日日期'; ok = false; }
+        if (!userName) { document.getElementById('err-user').innerText = '请选择值日人'; ok = false; }
+        if (!ok) return;
+
+        apiPost('/api/duty/add', {
+            dormId: myDormId(), dutyDate: dutyDate, userName: userName,
+            tasks: tasks || '扫地、拖地、倒垃圾'
+        }).then(function () {
+            closeMask();
+            toast('添加成功');
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    function autoDuty() {
+        apiPost('/api/duty/plan?days=7').then(function (created) {
+            var n = created ? created.length : 0;
+            toast(n ? '已生成 ' + n + ' 天排班' : '没有空档日期可排');
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    function openSwap(id) {
+        var d = null;
+        for (var i = 0; i < duties.length; i++) {
+            if (duties[i].id === id) { d = duties[i]; break; }
+        }
+        if (!d) return;
+        swapId = id;
+        document.getElementById('err-suser').innerText = '';
+        document.getElementById('err-reason').innerText = '';
+        document.getElementById('s_reason').value = '';
+        document.getElementById('swap-info').innerText = dateWithWeek(d.dutyDate) + ' 原本由 ' + d.userName
+            + ' 值日。换成别人后，' + d.userName + ' 记一次欠班，下次排班优先补上。';
+        fillUserOptions('s_user', d.userName);
+        document.getElementById('swap-mask').classList.add('show');
+    }
+
+    function closeSwap() {
+        document.getElementById('swap-mask').classList.remove('show');
+    }
+
+    function saveSwap() {
+        var toUser = val('s_user');
+        var reason = val('s_reason');
+        document.getElementById('err-suser').innerText = '';
+        document.getElementById('err-reason').innerText = '';
+        if (!toUser) { document.getElementById('err-suser').innerText = '请选择代班的室友'; return; }
+        if (!reason) { document.getElementById('err-reason').innerText = '请写一句原因，方便日后对账'; return; }
+
+        apiPost('/api/duty/swap', { id: swapId, toUser: toUser, reason: reason }).then(function () {
+            closeSwap();
+            toast('换班成功，已记入欠班');
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    function done(id) {
+        apiPost('/api/duty/done/' + id).then(function () {
+            toast('已标记完成');
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    function del(id) {
+        if (!confirmDel('删除这条排班吗？删除后该日期可以重新安排。')) return;
+        apiDelete('/api/duty/delete/' + id).then(function () {
+            toast('删除成功');
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    loadAll();
+</script>
+<div class="toast" id="toast"></div>
+</body>
+</html>

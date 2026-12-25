@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>公共物资</title>
+    <link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div id="loading-mask">
+    <div class="loading-spinner"></div>
+    <div class="loading-text">数据加载中...</div>
+</div>
+
+<div class="layout">
+    <aside class="aside">
+        <div class="aside-head">宿舍小管家</div>
+        <nav class="menu">
+            <div class="menu-item" data-page="home" onclick="goPage('home')">首页概览</div>
+            <div class="menu-item" data-page="member" onclick="goPage('member')">宿舍成员</div>
+            <div class="menu-item" data-page="goods" onclick="goPage('goods')">公共物资</div>
+            <div class="menu-item" data-page="bill" onclick="goPage('bill')">AA记账</div>
+            <div class="menu-item" data-page="duty" onclick="goPage('duty')">值日排班</div>
+            <div class="menu-item" data-page="repair" onclick="goPage('repair')">宿舍报修</div>
+        </nav>
+        <div class="aside-foot"></div>
+    </aside>
+    <main class="main">
+        <div class="breadcrumb">首页 / 公共物资</div>
+
+        <div class="stat-row">
+            <div class="stat-card"><div class="stat-label">物资种类</div><div class="stat-num" id="stat-kind">0</div><div class="stat-sub">按条目登记</div></div>
+            <div class="stat-card"><div class="stat-label">库存总量</div><div class="stat-num" id="stat-total">0</div><div class="stat-sub">各条数量相加</div></div>
+            <div class="stat-card"><div class="stat-label">需补货物资</div><div class="stat-num" id="stat-low">0</div><div class="stat-sub">数量 ≤ 1 件</div></div>
+        </div>
+
+        <div class="card">
+            <div class="summary-title">补货提醒</div>
+            <div class="summary-panel" id="goods-advice">数据加载中...</div>
+        </div>
+
+        <div class="card">
+            <div class="page-title">公共物资管理</div>
+            <div class="toolbar">
+                <button type="button" class="btn btn-primary btn-sm leader-only" onclick="openAdd()">+ 新增物资</button>
+                <span style="font-size:13px;color:#888;">领用一件后点“领用”，数量自动减 1，低于 2 件会提示补货</span>
+            </div>
+            <table>
+                <thead><tr><th>物资名称</th><th>规格</th><th>数量</th><th>存放位置</th><th>备注</th><th>登记时间</th><th>操作</th></tr></thead>
+                <tbody id="table-body"></tbody>
+            </table>
+        </div>
+    </main>
+</div>
+
+<div class="mask" id="mask">
+    <div class="dialog">
+        <div class="dialog-title">新增物资</div>
+        <div class="form-item">
+            <label>物资名称</label>
+            <input id="g_name" placeholder="如：抽纸">
+            <div class="field-error" id="err-name"></div>
+        </div>
+        <div class="form-item"><label>规格</label><input id="g_spec" placeholder="如：24 包/箱"></div>
+        <div class="form-item">
+            <label>数量</label>
+            <input id="g_num" placeholder="请输入数量">
+            <div class="field-error" id="err-num"></div>
+        </div>
+        <div class="form-item"><label>存放位置</label><input id="g_location" placeholder="如：客厅柜内"></div>
+        <div class="form-item"><label>备注</label><input id="g_remark" placeholder="可不填"></div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-plain" onclick="closeMask()">取消</button>
+            <button type="button" class="btn btn-primary" onclick="saveGoods()">保存</button>
+        </div>
+    </div>
+</div>
+<script src="common.js"></script>
+<script>
+    requireLogin();
+    renderShell('goods');
+
+    var goodsList = [];
+
+    function loadAll() {
+        showLoading();
+        apiGet('/api/goods/list').then(function (list) {
+            goodsList = list || [];
+            render();
+            hideLoading();
+        }, failTip);
+    }
+
+    function numTag(num) {
+        if (num <= 0) return ' <span class="tag tag-red">已用完</span>';
+        if (num <= 1) return ' <span class="tag tag-red">偏少</span>';
+        if (num <= 3) return ' <span class="tag tag-gray">待补货</span>';
+        return '';
+    }
+
+    function render() {
+        var tb = document.getElementById('table-body');
+        if (!goodsList.length) {
+            tb.innerHTML = emptyRow(7, '暂无物资记录');
+        } else {
+            tb.innerHTML = goodsList.map(function (g) {
+                return '<tr>'
+                    + '<td>' + escapeHtml(g.name) + '</td>'
+                    + '<td>' + escapeHtml(g.spec || '-') + '</td>'
+                    + '<td>' + Number(g.num || 0) + numTag(Number(g.num || 0)) + '</td>'
+                    + '<td>' + escapeHtml(g.location || '-') + '</td>'
+                    + '<td>' + escapeHtml(g.remark || '-') + '</td>'
+                    + '<td>' + escapeHtml(g.createTime || '-') + '</td>'
+                    + '<td>'
+                    + '<button type="button" class="btn btn-plain btn-sm" onclick="takeOne(' + g.id + ')">领用</button> '
+                    + '<button type="button" class="btn btn-plain btn-sm leader-only" onclick="del(' + g.id + ')">删除</button>'
+                    + '</td></tr>';
+            }).join('');
+        }
+        if (!isLeader()) {
+            var btns = tb.querySelectorAll('.leader-only');
+            for (var i = 0; i < btns.length; i++) { btns[i].style.display = 'none'; }
+        }
+
+        var total = goodsList.reduce(function (s, g) { return s + Number(g.num || 0); }, 0);
+        var low = goodsList.filter(function (g) { return Number(g.num || 0) <= 1; });
+        document.getElementById('stat-kind').innerText = goodsList.length + ' 种';
+        document.getElementById('stat-total').innerText = total + ' 件';
+        document.getElementById('stat-low').innerText = low.length + ' 项';
+
+        var advice = document.getElementById('goods-advice');
+        if (!goodsList.length) {
+            advice.innerText = '还没有登记公共物资。先把宿舍共用的日用品录进来，用一件点一次领用，剩多少一目了然。';
+        } else if (!low.length) {
+            advice.innerText = '库存都还够用。共 ' + goodsList.length + ' 种、' + total + ' 件，暂时不需要采购。';
+        } else {
+            var names = low.map(function (g) { return g.name + '（剩 ' + Number(g.num || 0) + " 件）"; }).join('、');
+            advice.innerText = '需要补货 ' + low.length + ' 项：' + names + '。建议本周内下单，采购后回到 AA 记账记一笔，方便月底结算。';
+        }
+    }
+
+    function clearErrors() {
+        ['err-name', 'err-num'].forEach(function (id) {
+            document.getElementById(id).innerText = '';
+        });
+    }
+
+    function openAdd() {
+        clearErrors();
+        document.getElementById('g_name').value = '';
+        document.getElementById('g_spec').value = '';
+        document.getElementById('g_num').value = '';
+        document.getElementById('g_location').value = '';
+        document.getElementById('g_remark').value = '';
+        openMask();
+    }
+
+    function saveGoods() {
+        clearErrors();
+        var name = val('g_name');
+        var spec = val('g_spec');
+        var numStr = val('g_num');
+        var location = val('g_location');
+        var remark = val('g_remark');
+        var ok = true;
+
+        if (!name) { document.getElementById('err-name').innerText = '物资名称不能为空'; ok = false; }
+        if (!isPositiveInt(numStr)) { document.getElementById('err-num').innerText = '数量需为正整数'; ok = false; }
+        if (!ok) return;
+
+        apiPost('/api/goods/add', {
+            dormId: myDormId(), name: name, spec: spec, num: Number(numStr),
+            location: location, remark: remark
+        }).then(function () {
+            closeMask();
+            toast('添加成功');
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    // 领用一件：把整条物资按新数量回写
+    function takeOne(id) {
+        var g = null;
+        for (var i = 0; i < goodsList.length; i++) {
+            if (goodsList[i].id === id) { g = goodsList[i]; break; }
+        }
+        if (!g) return;
+        var left = Number(g.num || 0) - 1;
+        if (left < 0) { toast('已经用完，先补货'); return; }
+        apiPost('/api/goods/update', {
+            id: g.id, dormId: g.dormId, name: g.name, num: left, spec: g.spec,
+            location: g.location, remark: g.remark, createTime: g.createTime
+        }).then(function () {
+            toast(left === 0 ? g.name + ' 已用完，记得补货' : g.name + ' 领用成功，剩 ' + left + ' 件');
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    function del(id) {
+        if (!confirmDel()) return;
+        apiDelete('/api/goods/delete/' + id).then(function () {
+            toast('删除成功');
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    loadAll();
+</script>
+<div class="toast" id="toast"></div>
+</body>
+</html>

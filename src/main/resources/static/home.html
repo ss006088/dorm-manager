@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>工作台概览</title>
+    <link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div id="loading-mask">
+    <div class="loading-spinner"></div>
+    <div class="loading-text">数据加载中...</div>
+</div>
+
+<div class="layout">
+    <aside class="aside">
+        <div class="aside-head">宿舍小管家</div>
+        <nav class="menu">
+            <div class="menu-item" data-page="home" onclick="goPage('home')">首页概览</div>
+            <div class="menu-item" data-page="member" onclick="goPage('member')">宿舍成员</div>
+            <div class="menu-item" data-page="goods" onclick="goPage('goods')">公共物资</div>
+            <div class="menu-item" data-page="bill" onclick="goPage('bill')">AA记账</div>
+            <div class="menu-item" data-page="duty" onclick="goPage('duty')">值日排班</div>
+            <div class="menu-item" data-page="repair" onclick="goPage('repair')">宿舍报修</div>
+        </nav>
+        <div class="aside-foot"></div>
+    </aside>
+    <main class="main">
+        <div class="breadcrumb">首页 / 工作台概览</div>
+        <div class="greet">你好，<span id="greet-name">同学</span>，欢迎回到 <span id="greet-dorm">本宿舍</span></div>
+
+        <div class="quick-row">
+            <div class="quick-btn" onclick="goPage('member')">查看成员</div>
+            <div class="quick-btn" onclick="goPage('bill')">记一笔账</div>
+            <div class="quick-btn" onclick="goPage('duty')">值日安排</div>
+            <div class="quick-btn" onclick="goPage('repair')">提交报修</div>
+        </div>
+
+        <div class="stat-row">
+            <div class="stat-card"><div class="stat-label">在册成员</div><div class="stat-num" id="stat-member">0</div><div class="stat-sub" id="sub-member"></div></div>
+            <div class="stat-card"><div class="stat-label">公共物资</div><div class="stat-num" id="stat-goods">0</div><div class="stat-sub" id="sub-goods"></div></div>
+            <div class="stat-card"><div class="stat-label">本月开销</div><div class="stat-num" id="stat-bill">¥0.00</div><div class="stat-sub" id="sub-bill"></div></div>
+            <div class="stat-card"><div class="stat-label">在办报修</div><div class="stat-num" id="stat-repair">0</div><div class="stat-sub" id="sub-repair"></div></div>
+        </div>
+
+        <div class="card">
+            <div class="summary-title">本月小结</div>
+            <div class="summary-stat" id="ai-bill-stat">数据加载中...</div>
+            <div class="summary-panel" id="ai-bill-advice"></div>
+            <div class="summary-foot">
+                <span class="summary-foot-label">值日提示</span>
+                <span id="duty-tip"></span>
+            </div>
+        </div>
+
+        <div class="home-grid">
+            <div class="panel">
+                <div class="panel-title">宿舍成员 <a onclick="goPage('member')">查看全部</a></div>
+                <div id="member-list"></div>
+            </div>
+            <div class="panel">
+                <div class="panel-title">最近消费账单 <a onclick="goPage('bill')">去记账</a></div>
+                <div id="bill-list"></div>
+                <div class="aa-sum">
+                    <span id="aa-label">本月合计 / 人均应摊</span>
+                    <span><b id="aa-total">¥0.00</b> / 每人 <b id="aa-each">¥0.00</b></span>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-title">今日值日 <a onclick="goPage('duty')">排班</a></div>
+                <div id="today-duty"></div>
+                <div class="panel-title" style="margin-top:18px;">在办报修 <a onclick="goPage('repair')">全部</a></div>
+                <div id="repair-list"></div>
+                <div class="panel-title" style="margin-top:18px;">宿舍公告</div>
+                <div id="notice-list"></div>
+            </div>
+        </div>
+    </main>
+</div>
+<script src="common.js"></script>
+<script>
+    var login = requireLogin();
+    renderShell('home');
+
+    // 侧栏身份与首页问候语都用登录接口返回的数据，避免出现 undefined
+    if (login) {
+        document.getElementById('greet-name').innerText = login.memberName || login.username || '同学';
+        document.getElementById('greet-dorm').innerText = login.dormName || '本宿舍';
+    }
+
+    var pageData = { member: [], goods: [], bill: [], duty: [], stats: [], repair: [], notice: [], info: null };
+
+    function loadAll() {
+        showLoading();
+        Promise.all([
+            apiGet('/api/member/list'),
+            apiGet('/api/goods/list'),
+            apiGet('/api/bill/list'),
+            apiGet('/api/duty/list'),
+            apiGet('/api/duty/stats'),
+            apiGet('/api/repair/list'),
+            apiGet('/api/notice/list'),
+            apiGet('/api/info')
+        ]).then(function (res) {
+            pageData.member = res[0] || [];
+            pageData.goods = res[1] || [];
+            pageData.bill = res[2] || [];
+            pageData.duty = res[3] || [];
+            pageData.stats = res[4] || [];
+            pageData.repair = res[5] || [];
+            pageData.notice = res[6] || [];
+            pageData.info = res[7] || null;
+            renderAll();
+            hideLoading();
+        }, failTip);
+    }
+
+    function renderAll() {
+        renderStat();
+        renderMembers();
+        renderBills();
+        renderDuty();
+        renderRepair();
+        renderNotice();
+        renderSummary();
+    }
+
+    function renderStat() {
+        var d = pageData;
+        var monthBills = billsOfThisMonth(d.bill);
+        var monthTotal = sumMoney(monthBills);
+        var memberCount = d.member.length || 1;
+        var openRepairs = d.repair.filter(function (r) { return r.status === 0 || r.status === 1; });
+
+        document.getElementById('stat-member').innerText = d.member.length + ' 人';
+        document.getElementById('sub-member').innerText = '床位上限 ' + ((d.info && d.info.maxCount) || 6) + ' 人';
+
+        var goodsTotal = d.goods.reduce(function (s, g) { return s + Number(g.num || 0); }, 0);
+        var lowGoods = d.goods.filter(function (g) { return Number(g.num) <= 1; }).length;
+        document.getElementById('stat-goods').innerText = d.goods.length + ' 种';
+        document.getElementById('sub-goods').innerText = '共 ' + goodsTotal + ' 件，' + (lowGoods ? lowGoods + ' 项偏少' : '库存正常');
+
+        document.getElementById('stat-bill').innerText = money(monthTotal);
+        document.getElementById('sub-bill').innerText = '本月 ' + monthBills.length + ' 笔，人均 ' + money(monthTotal / memberCount);
+
+        document.getElementById('stat-repair').innerText = openRepairs.length + ' 条';
+        var overdue = openRepairs.filter(function (r) { return isOverdue(r.expectTime); }).length;
+        document.getElementById('sub-repair').innerText = overdue ? overdue + ' 条已超时' : '均在承诺时限内';
+    }
+
+    function renderMembers() {
+        var box = document.getElementById('member-list');
+        if (!pageData.member.length) { box.innerHTML = emptyBlock('暂无成员'); return; }
+        box.innerHTML = pageData.member.slice(0, 6).map(function (m) {
+            return '<div class="member-card">'
+                + '<div class="avatar">' + escapeHtml((m.name || '?').charAt(0)) + '</div>'
+                + '<div class="member-meta">'
+                + '<div class="name">' + escapeHtml(m.name) + ' <span class="tag tag-blue">' + escapeHtml(m.bedNo || '待分配') + '</span></div>'
+                + '<div class="sub">' + escapeHtml(m.studentNo || '-') + ' · ' + escapeHtml(m.major || '-') + '</div>'
+                + '</div></div>';
+        }).join('');
+    }
+
+    function renderBills() {
+        var box = document.getElementById('bill-list');
+        var recent = pageData.bill.slice(0, 5);
+        if (!recent.length) {
+            box.innerHTML = emptyBlock('暂无账单');
+        } else {
+            box.innerHTML = recent.map(function (b) {
+                return '<div class="bill-row"><span>' + escapeHtml(b.name)
+                    + '<span class="sub-text">' + escapeHtml(b.payer) + ' · ' + escapeHtml(b.billDate) + '</span></span>'
+                    + '<span class="amount">' + money(b.money) + '</span></div>';
+            }).join('');
+        }
+        var monthTotal = sumMoney(billsOfThisMonth(pageData.bill));
+        var memberCount = pageData.member.length || 1;
+        document.getElementById('aa-label').innerText = '本月合计 / ' + memberCount + ' 人均摊';
+        document.getElementById('aa-total').innerText = money(monthTotal);
+        document.getElementById('aa-each').innerText = money(monthTotal / memberCount);
+    }
+
+    function renderDuty() {
+        var box = document.getElementById('today-duty');
+        var today = null;
+        for (var i = 0; i < pageData.duty.length; i++) {
+            if (pageData.duty[i].dutyDate === todayStr()) { today = pageData.duty[i]; break; }
+        }
+        if (!today) {
+            box.innerHTML = emptyBlock('今天没有安排值日');
+            return;
+        }
+        var swapped = today.originUser && today.originUser !== today.userName;
+        var sub = swapped
+            ? '替 ' + escapeHtml(today.originUser) + ' 值日 · ' + escapeHtml(today.tasks || '')
+            : escapeHtml(today.tasks || '打扫宿舍卫生');
+        box.innerHTML = '<div class="info-line">'
+            + '<div class="avatar">' + escapeHtml((today.userName || '?').charAt(0)) + '</div>'
+            + '<div class="member-meta"><div class="name">' + escapeHtml(today.userName)
+            + (today.status === 1 ? ' <span class="tag tag-green">已完成</span>' : '')
+            + (swapped ? ' <span class="tag tag-blue">代班</span>' : '') + '</div>'
+            + '<div class="sub">' + sub + '</div></div></div>';
+    }
+
+    function renderRepair() {
+        var box = document.getElementById('repair-list');
+        var list = pageData.repair.filter(function (r) { return r.status === 0 || r.status === 1; }).slice(0, 3);
+        if (!list.length) { box.innerHTML = emptyBlock('暂无在办报修'); return; }
+        box.innerHTML = list.map(function (r) {
+            var tag = r.status === 0 ? '<span class="tag tag-red">待处理</span>' : '<span class="tag tag-blue">处理中</span>';
+            var late = r.status !== 2 && isOverdue(r.expectTime);
+            return '<div class="info-line">' + tag
+                + '<div class="member-meta"><div class="name">' + escapeHtml(r.title) + '</div>'
+                + '<div class="sub">' + escapeHtml(r.assignee || '宿管值班室')
+                + (late ? ' · <span style="color:#e53935;">已超时</span>' : '') + '</div></div></div>';
+        }).join('');
+    }
+
+    function renderNotice() {
+        var box = document.getElementById('notice-list');
+        var list = pageData.notice.slice(0, 3);
+        if (!list.length) { box.innerHTML = emptyBlock('暂无公告'); return; }
+        box.innerHTML = list.map(function (n) {
+            return '<div class="notice-item">' + escapeHtml(n.title)
+                + '<div class="time">' + escapeHtml(shortTime(n.time)) + '</div></div>';
+        }).join('');
+    }
+
+    function renderSummary() {
+        var monthBills = billsOfThisMonth(pageData.bill);
+        var monthTotal = sumMoney(monthBills);
+        var memberCount = pageData.member.length || 1;
+        var each = monthTotal / memberCount;
+        document.getElementById('ai-bill-stat').innerText = '本月合计 ' + monthTotal.toFixed(2) + ' 元，'
+            + memberCount + ' 人均摊 ' + each.toFixed(2) + ' 元。';
+        document.getElementById('ai-bill-advice').innerText = billSummaryText(monthTotal, each, monthBills.length);
+        document.getElementById('duty-tip').innerText = dutySummaryText(pageData.duty, pageData.stats);
+    }
+
+    loadAll();
+</script>
+<div class="toast" id="toast"></div>
+</body>
+</html>

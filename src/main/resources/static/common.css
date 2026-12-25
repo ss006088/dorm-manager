@@ -1,0 +1,137 @@
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:#f5fbf6;color:#333;}
+.btn{border:none;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+.btn-primary{background:#4CAF50;color:#fff;}
+.btn-primary:hover{background:#43A047;}
+.btn-plain{background:#fff;color:#388E3C;border:1px solid #c8e6c9;}
+.btn-danger{background:#fff;color:#e53935;border:1px solid #ffcdd2;}
+.btn-sm{padding:5px 12px;font-size:13px;}
+.btn[disabled]{opacity:.5;cursor:not-allowed;}
+.tag{display:inline-block;padding:2px 10px;border-radius:10px;font-size:13px;}
+.tag-green{background:#e8f5e9;color:#388E3C;}
+.tag-gray{background:#f5f5f5;color:#777;}
+.tag-red{background:#ffebee;color:#e53935;}
+.tag-blue{background:#e3f2fd;color:#1976d2;}
+.layout{display:flex;height:100vh;}
+.aside{width:220px;background:#f0f9f1;color:#33503a;display:flex;flex-direction:column;border-right:1px solid #d9ecdc;}
+.aside-head{padding:22px 18px;font-size:23px;font-weight:700;color:#2e7d32;border-bottom:1px solid rgba(46,125,50,.1);}
+.aside-head small{display:block;font-size:13px;font-weight:400;color:#6b8f70;margin-top:6px;}
+.menu{flex:1;padding:12px 10px;}
+.menu-item{position:relative;padding:13px 16px;cursor:pointer;font-size:15px;color:#3a5a40;border-radius:8px;margin-bottom:4px;}
+.menu-item:hover{background:rgba(255,255,255,.6);color:#2e7d32;}
+.menu-item.active{background:#ffffff;color:#2e7d32;font-weight:600;box-shadow:0 2px 8px rgba(76,175,80,.12);}
+.menu-item.active::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:18px;background:#4CAF50;border-radius:2px;}
+.aside-foot{padding:16px 18px;font-size:13px;color:#6b8f70;border-top:1px solid rgba(46,125,50,.1);}
+.main{flex:1;padding:20px;overflow:auto;}
+.breadcrumb{font-size:14px;color:#888;margin-bottom:16px;}
+.card{background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 12px rgba(76,175,80,.1);}
+.page-title{font-size:19px;color:#388E3C;margin-bottom:16px;}
+.stat-row{display:flex;gap:16px;margin-bottom:18px;flex-wrap:wrap;}
+.stat-card{flex:1;min-width:150px;background:#fff;border-radius:12px;padding:18px 20px;box-shadow:0 2px 12px rgba(76,175,80,.1);}
+.stat-num{font-size:30px;font-weight:700;color:#43A047;margin-top:8px;}
+.stat-label{font-size:15px;color:#888;}
+table{width:100%;border-collapse:collapse;font-size:15px;}
+th,td{padding:13px 12px;border-bottom:1px solid #eef5ef;text-align:left;}
+th{background:#f6fbf7;color:#555;font-weight:600;font-size:14px;}
+tr:hover td{background:#fafdfb;}
+.toolbar{display:flex;gap:10px;margin-bottom:14px;align-items:center;flex-wrap:wrap;}
+.empty{padding:40px;text-align:center;color:#aaa;font-size:15px;}
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;justify-content:center;align-items:center;z-index:50;}
+.mask.show{display:flex;}
+.dialog{background:#fff;border-radius:12px;width:440px;padding:24px;}
+.dialog-title{font-size:17px;color:#388E3C;margin-bottom:18px;}
+.dialog-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:20px;}
+.form-item{margin-bottom:16px;}
+.form-item label{display:block;font-size:14px;color:#555;margin-bottom:6px;}
+.form-item input,.form-item textarea,.form-item select{width:100%;padding:10px 12px;border:1px solid #d9eadc;border-radius:6px;font-size:15px;background:#fcfefc;}
+.form-item input:focus,.form-item textarea:focus,.form-item select:focus{outline:none;border-color:#4CAF50;}
+.field-error{font-size:13px;color:#e53935;margin-top:4px;min-height:15px;}
+.tip{background:#e8f5e9;border-left:4px solid #4CAF50;padding:11px 14px;border-radius:6px;font-size:14px;color:#388E3C;margin-bottom:16px;line-height:1.8;}
+.toast{position:fixed;top:24px;left:50%;transform:translateX(-50%);background:#43A047;color:#fff;padding:11px 22px;border-radius:8px;font-size:15px;z-index:100;display:none;}
+.toast.show{display:block;}
+.login-wrap{height:100vh;background:#f1f9f2;display:flex;justify-content:center;align-items:center;}
+.login-card{width:430px;background:#fff;border-radius:12px;padding:32px 28px;box-shadow:0 6px 24px rgba(76,175,80,.14);}
+.login-title{text-align:center;font-size:24px;color:#388E3C;margin-bottom:8px;}
+.login-sub{text-align:center;font-size:14px;color:#888;margin-bottom:24px;}
+
+/* 首页三栏布局 */
+.home-grid{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:16px;}
+.panel{background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 12px rgba(76,175,80,.1);}
+.panel-title{font-size:17px;color:#388E3C;font-weight:600;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;}
+.panel-title a{font-size:14px;color:#4CAF50;text-decoration:none;cursor:pointer;}
+.member-card{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #eef5ef;}
+.member-card:last-child{border-bottom:none;}
+.avatar{width:42px;height:42px;border-radius:50%;background:#e8f5e9;color:#388E3C;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px;flex-shrink:0;}
+.member-meta{flex:1;}
+.member-meta .name{font-size:16px;font-weight:600;color:#333;}
+.member-meta .sub{font-size:14px;color:#888;margin-top:3px;}
+.bill-row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid #eef5ef;font-size:15px;}
+.bill-row:last-child{border-bottom:none;}
+.bill-row .amount{color:#388E3C;font-weight:600;font-size:16px;}
+.bill-row .sub-text{font-size:13px;color:#aaa;margin-left:6px;}
+.aa-sum{margin-top:14px;padding-top:14px;border-top:1px dashed #d9eadc;display:flex;justify-content:space-between;font-size:15px;color:#555;}
+.info-line{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #eef5ef;font-size:15px;}
+.info-line:last-child{border-bottom:none;}
+.notice-item{padding:12px 0;border-bottom:1px solid #eef5ef;font-size:15px;line-height:1.7;}
+.notice-item:last-child{border-bottom:none;}
+.notice-item .time{font-size:13px;color:#aaa;margin-top:4px;}
+.quick-row{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap;}
+.quick-btn{flex:1;min-width:120px;background:#fff;border:1px solid #d9eadc;border-radius:10px;padding:13px 14px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:15px;color:#388E3C;}
+.quick-btn:hover{background:#f6fbf7;}
+.greet{font-size:26px;font-weight:600;color:#2e7d32;margin-bottom:6px;}
+.greet-sub{font-size:15px;color:#888;margin-bottom:16px;}
+
+/* 业务小结块：展示统计结论与处理说明，非独立对话窗口 */
+.summary-panel{background:#f0fbf4;padding:14px 16px;border-radius:10px;margin:12px 0;color:#24703f;border-left:4px solid #4CAF50;font-size:16px;line-height:1.8;}
+.summary-title{font-size:17px;font-weight:700;color:#2b7a48;margin-bottom:6px;}
+.summary-stat{font-size:16px;color:#333;margin-bottom:6px;}
+
+/* 页面加载遮罩 */
+#loading-mask{position:fixed;inset:0;background:#f5fbf6;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;z-index:200;}
+#loading-mask.hide{display:none;}
+.loading-spinner{width:26px;height:26px;border:3px solid #c8e6c9;border-top-color:#4CAF50;border-radius:50%;animation:spin 0.8s linear infinite;}
+.loading-text{font-size:14px;color:#777;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ===== 功能扩展组件：沿用原有绿色系，不改变整体布局 ===== */
+/* 卡片之间留出间距，双列内容并排显示 */
+.card+.card{margin-top:16px;}
+.card+.home-grid{margin-top:16px;}
+.split-2{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;align-items:start;}
+.mini-title{font-size:15px;color:#388E3C;font-weight:600;margin:0 0 10px;}
+.mini-title.mt{margin-top:18px;}
+.stat-sub{font-size:13px;color:#aaa;margin-top:4px;}
+.cell-sub{font-size:13px;color:#999;margin-top:4px;line-height:1.6;}
+.cell-money{color:#388E3C;font-weight:600;}
+.settle-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px dashed #eef5ef;font-size:15px;color:#445;}
+.settle-row:last-child{border-bottom:none;}
+.settle-row .amount{color:#388E3C;font-weight:600;}
+.transfer-item{background:#f6fbf7;border-radius:8px;padding:10px 12px;font-size:15px;color:#33503a;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;}
+.transfer-item:last-child{margin-bottom:0;}
+.transfer-item b{color:#388E3C;}
+.inline-input{padding:8px 12px;border:1px solid #d9eadc;border-radius:6px;font-size:14px;background:#fcfefc;min-width:280px;color:#333;}
+.inline-input:focus{outline:none;border-color:#4CAF50;}
+.link-btn{color:#4CAF50;cursor:pointer;font-size:13px;white-space:nowrap;}
+.link-btn:hover{text-decoration:underline;}
+.aside-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.aside-foot .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+tr.today-row td{background:#f6fbf7;}
+tr.today-row td:first-child{box-shadow:inset 3px 0 0 #4CAF50;}
+.rule-line{font-size:15.5px;color:#41664c;line-height:2;margin-top:4px;}
+.rule-line b{color:#2e7d32;}
+
+/* 本月小结里单独一行放值日提示，用虚线隔开，避免文字挤在卡片底部 */
+.summary-foot{display:flex;align-items:flex-start;gap:10px;margin-top:12px;padding-top:12px;border-top:1px dashed #d9ecdd;font-size:15.5px;line-height:1.9;color:#41664c;}
+.summary-foot-label{flex-shrink:0;background:#eaf7ee;color:#2e7d32;font-size:13px;line-height:24px;padding:0 11px;border-radius:12px;}
+
+/* AA 结算：一人一行，最后一列直接给收付对象与金额 */
+.money-in{color:#2e7d32;font-weight:600;}
+.money-out{color:#c0392b;font-weight:600;}
+.money-flat{color:#7b8a80;}
+.settle-flow{display:flex;flex-direction:column;gap:4px;}
+.settle-flow span{font-size:14.5px;color:#4a6b52;white-space:nowrap;}
+.settle-flow b{font-weight:600;}
+.flow-in b{color:#2e7d32;}
+.flow-out b{color:#c0392b;}
+.flow-flat{color:#7b8a80;}
+.settle-note{margin-top:12px;font-size:14.5px;color:#5b6f62;line-height:1.9;}

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>登录 - 宿舍小管家</title>
+    <link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="login-wrap">
+    <div class="login-card">
+        <div class="login-title">校园宿舍生活小管家</div>
+        <div class="login-sub">寝室日常事务与账目管理</div>
+
+        <div class="form-item">
+            <label>账号</label>
+            <input type="text" id="username" value="stu1" placeholder="请输入学号账号">
+            <div class="field-error" id="err-user"></div>
+        </div>
+        <div class="form-item">
+            <label>密码</label>
+            <input type="password" id="password" value="123456" placeholder="请输入密码">
+            <div class="field-error" id="err-pwd"></div>
+        </div>
+
+        <button type="button" class="btn btn-primary" style="width:100%;" id="login-btn" onclick="doLogin()">登录工作台</button>
+    </div>
+</div>
+<script src="common.js"></script>
+<script>
+    // 已登录过就直接进首页，避免重复登录
+    if (getLogin()) {
+        location.replace('home.html');
+    }
+
+    function clearErrors() {
+        document.getElementById('err-user').innerText = '';
+        document.getElementById('err-pwd').innerText = '';
+    }
+
+    // 登录走真实接口，成功后把身份信息存进 sessionStorage，后续接口都带 dormId
+    function doLogin() {
+        clearErrors();
+        var username = val('username');
+        var password = val('password');
+        var ok = true;
+        if (!username) {
+            document.getElementById('err-user').innerText = '账号不能为空';
+            ok = false;
+        }
+        if (!password) {
+            document.getElementById('err-pwd').innerText = '密码不能为空';
+            ok = false;
+        }
+        if (!ok) return;
+
+        var btn = document.getElementById('login-btn');
+        btn.disabled = true;
+        btn.innerText = '登录中...';
+
+        apiPost('/api/user/login', { username: username, password: password }).then(function (profile) {
+            setLogin(profile);
+            location.href = 'home.html';
+        }, function (e) {
+            btn.disabled = false;
+            btn.innerText = '登录工作台';
+            document.getElementById('err-pwd').innerText = e.message || '登录失败';
+            toast(e.message || '登录失败');
+        });
+    }
+
+    // 回车直接登录
+    document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') doLogin();
+    });
+</script>
+<div class="toast" id="toast"></div>
+</body>
+</html>

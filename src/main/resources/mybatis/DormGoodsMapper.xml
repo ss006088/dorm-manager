@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dorm.mapper.DormGoodsMapper">
+    <select id="selectByDormId" resultType="DormGoods">
+        select * from dorm_goods where dorm_id = #{dormId} order by create_time desc, id desc
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into dorm_goods(dorm_id,name,num,spec,location,remark,create_time)
+        values(#{dormId},#{name},#{num},#{spec},#{location},#{remark},#{createTime})
+    </insert>
+    <update id="update">
+        update dorm_goods set name=#{name},num=#{num},spec=#{spec},location=#{location},remark=#{remark}
+        where id=#{id}
+    </update>
+    <delete id="deleteById">
+        delete from dorm_goods where id=#{id}
+    </delete>
+</mapper>

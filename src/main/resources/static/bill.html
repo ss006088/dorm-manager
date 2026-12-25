@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>AA记账</title>
+    <link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div id="loading-mask">
+    <div class="loading-spinner"></div>
+    <div class="loading-text">数据加载中...</div>
+</div>
+
+<div class="layout">
+    <aside class="aside">
+        <div class="aside-head">宿舍小管家</div>
+        <nav class="menu">
+            <div class="menu-item" data-page="home" onclick="goPage('home')">首页概览</div>
+            <div class="menu-item" data-page="member" onclick="goPage('member')">宿舍成员</div>
+            <div class="menu-item" data-page="goods" onclick="goPage('goods')">公共物资</div>
+            <div class="menu-item" data-page="bill" onclick="goPage('bill')">AA记账</div>
+            <div class="menu-item" data-page="duty" onclick="goPage('duty')">值日排班</div>
+            <div class="menu-item" data-page="repair" onclick="goPage('repair')">宿舍报修</div>
+        </nav>
+        <div class="aside-foot"></div>
+    </aside>
+    <main class="main">
+        <div class="breadcrumb">首页 / AA记账</div>
+
+        <div class="stat-row">
+            <div class="stat-card"><div class="stat-label">本月合计</div><div class="stat-num" id="stat-total">¥0.00</div><div class="stat-sub" id="sub-total"></div></div>
+            <div class="stat-card"><div class="stat-label">本月笔数</div><div class="stat-num" id="stat-count">0</div><div class="stat-sub">按账单日期统计</div></div>
+            <div class="stat-card"><div class="stat-label">人均应摊</div><div class="stat-num" id="stat-each">¥0.00</div><div class="stat-sub" id="sub-each"></div></div>
+            <div class="stat-card"><div class="stat-label">最高单笔</div><div class="stat-num" id="stat-max">¥0.00</div><div class="stat-sub" id="sub-max"></div></div>
+        </div>
+
+        <div class="card">
+            <div class="summary-title">消费小结</div>
+            <div class="summary-stat" id="ai-bill-stat">数据加载中...</div>
+            <div class="summary-panel" id="ai-bill-advice"></div>
+        </div>
+
+        <div class="card">
+            <div class="page-title">AA 记账管理</div>
+            <div class="toolbar">
+                <button type="button" class="btn btn-primary btn-sm" onclick="openAdd()">+ 手动记一笔</button>
+                <input type="text" class="inline-input" id="quick-text" placeholder="一句话记账，如：买洗衣液 24 元 张三付">
+                <button type="button" class="btn btn-plain btn-sm" onclick="parseQuick()">识别并填入</button>
+            </div>
+            <table>
+                <thead><tr><th>消费名称</th><th>分类</th><th>金额</th><th>垫付人</th><th>分摊人数</th><th>人均应付</th><th>日期</th><th>备注</th><th>操作</th></tr></thead>
+                <tbody id="table-body"></tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <div class="page-title">AA 结算方案</div>
+            <div class="summary-panel" id="settle-advice"></div>
+            <table style="margin-top:14px;">
+                <thead><tr><th>成员</th><th>已垫付</th><th>应摊</th><th>净额</th><th>该怎么做</th></tr></thead>
+                <tbody id="settle-body"></tbody>
+            </table>
+            <div class="settle-note" id="settle-note"></div>
+        </div>
+    </main>
+</div>
+
+<div class="mask" id="mask">
+    <div class="dialog">
+        <div class="dialog-title">新增账单</div>
+        <div class="form-item">
+            <label>消费名称</label>
+            <input id="b_name" placeholder="如：桶装水">
+            <div class="field-error" id="err-name"></div>
+        </div>
+        <div class="form-item">
+            <label>分类</label>
+            <select id="b_category">
+                <option>日用品</option><option>饮食</option><option>水电</option><option>学习用品</option><option>其他</option>
+            </select>
+        </div>
+        <div class="form-item">
+            <label>金额</label>
+            <input id="b_money" placeholder="如：24">
+            <div class="field-error" id="err-money"></div>
+        </div>
+        <div class="form-item">
+            <label>垫付人</label>
+            <select id="b_payer"></select>
+            <div class="field-error" id="err-payer"></div>
+        </div>
+        <div class="form-item">
+            <label>分摊人数</label>
+            <input id="b_split" value="6">
+            <div class="field-error" id="err-split"></div>
+        </div>
+        <div class="form-item">
+            <label>账单日期</label>
+            <input type="date" id="b_date">
+        </div>
+        <div class="form-item">
+            <label>备注</label>
+            <input id="b_remark" placeholder="可不填">
+        </div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-plain" onclick="closeMask()">取消</button>
+            <button type="button" class="btn btn-primary" onclick="saveBill()">保存</button>
+        </div>
+    </div>
+</div>
+<script src="common.js"></script>
+<script>
+    requireLogin();
+    renderShell('bill');
+
+    var bills = [];
+    var members = [];
+    var settlement = null;
+
+    function loadAll() {
+        showLoading();
+        Promise.all([
+            apiGet('/api/bill/list'),
+            apiGet('/api/member/list'),
+            apiGet('/api/bill/settlement')
+        ]).then(function (res) {
+            bills = res[0] || [];
+            members = res[1] || [];
+            settlement = res[2] || null;
+            fillPayerOptions();
+            render();
+            renderSettlement();
+            hideLoading();
+        }, failTip);
+    }
+
+    function fillPayerOptions() {
+        var sel = document.getElementById('b_payer');
+        sel.innerHTML = members.map(function (m) {
+            return '<option value="' + escapeHtml(m.name) + '">' + escapeHtml(m.name)
+                + '（' + escapeHtml(m.bedNo || '待分配') + '）</option>';
+        }).join('');
+        if (!members.length) {
+            sel.innerHTML = '<option value="">请先录入成员</option>';
+        }
+        document.getElementById('b_split').value = members.length || 6;
+    }
+
+    function render() {
+        var tb = document.getElementById('table-body');
+        if (!bills.length) {
+            tb.innerHTML = emptyRow(9, '暂无账单');
+        } else {
+            tb.innerHTML = bills.map(function (b) {
+                var split = b.splitCount || members.length || 1;
+                return '<tr>'
+                    + '<td>' + escapeHtml(b.name) + '</td>'
+                    + '<td><span class="tag tag-gray">' + escapeHtml(b.category || '其他') + '</span></td>'
+                    + '<td class="cell-money">' + money(b.money) + '</td>'
+                    + '<td>' + escapeHtml(b.payer) + '</td>'
+                    + '<td>' + split + ' 人</td>'
+                    + '<td>' + money(Number(b.money || 0) / split) + '</td>'
+                    + '<td>' + escapeHtml(b.billDate || '-') + '</td>'
+                    + '<td>' + escapeHtml(b.remark || '-') + '</td>'
+                    + '<td><button type="button" class="btn btn-plain btn-sm" onclick="del(' + b.id + ')">删除</button></td>'
+                    + '</tr>';
+            }).join('');
+        }
+
+        var monthBills = billsOfThisMonth(bills);
+        var monthTotal = sumMoney(monthBills);
+        var memberCount = members.length || 1;
+        var each = monthTotal / memberCount;
+        var maxOne = monthBills.length ? Math.max.apply(null, monthBills.map(function (b) { return Number(b.money || 0); })) : 0;
+
+        document.getElementById('stat-total').innerText = money(monthTotal);
+        document.getElementById('sub-total').innerText = '全部账单累计 ' + money(sumMoney(bills));
+        document.getElementById('stat-count').innerText = monthBills.length + ' 笔';
+        document.getElementById('stat-each').innerText = money(each);
+        document.getElementById('sub-each').innerText = '按 ' + memberCount + ' 人平均';
+        document.getElementById('stat-max').innerText = money(maxOne);
+        document.getElementById('sub-max').innerText = monthBills.length ? '本月最高一笔支出' : '本月暂无记录';
+
+        document.getElementById('ai-bill-stat').innerText = '本月合计 ' + monthTotal.toFixed(2) + ' 元，'
+            + memberCount + ' 人均摊 ' + each.toFixed(2) + ' 元。';
+        document.getElementById('ai-bill-advice').innerText = billSummaryText(monthTotal, each, monthBills.length);
+    }
+
+    // 结算区：每人一行，最后一列直接写清"收谁多少 / 转给谁多少"，不用再去右边对表格
+    function renderSettlement() {
+        var body = document.getElementById('settle-body');
+        var advice = document.getElementById('settle-advice');
+        var note = document.getElementById('settle-note');
+        if (!settlement || !settlement.items || !settlement.items.length) {
+            body.innerHTML = emptyRow(5, '先录入成员与账单');
+            advice.innerText = '还没有可结算的数据。';
+            note.innerText = '';
+            return;
+        }
+
+        // 把后端的转账方案按收款人、付款人各归一次类
+        var inMap = {};
+        var outMap = {};
+        var transfers = settlement.transfers || [];
+        transfers.forEach(function (t) {
+            (inMap[t.to] = inMap[t.to] || []).push(t);
+            (outMap[t.from] = outMap[t.from] || []).push(t);
+        });
+
+        body.innerHTML = settlement.items.map(function (it) {
+            var net = Number(it.net || 0);
+            var netText = net > 0 ? '+' + money(net) : (net < 0 ? '-' + money(-net) : '¥0.00');
+            var netCls = net > 0 ? 'money-in' : (net < 0 ? 'money-out' : 'money-flat');
+            var flow = '';
+            if (net > 0) {
+                flow = (inMap[it.name] || []).map(function (t) {
+                    return '<span class="flow-in">收 ' + escapeHtml(t.from) + ' <b>' + money(t.amount) + '</b></span>';
+                }).join('');
+            } else if (net < 0) {
+                flow = (outMap[it.name] || []).map(function (t) {
+                    return '<span class="flow-out">转给 ' + escapeHtml(t.to) + ' <b>' + money(t.amount) + '</b></span>';
+                }).join('');
+            } else {
+                flow = '<span class="flow-flat">已结清，不用转账</span>';
+            }
+            return '<tr>'
+                + '<td>' + escapeHtml(it.name) + '</td>'
+                + '<td>' + money(it.paid) + '</td>'
+                + '<td>' + money(it.owed) + '</td>'
+                + '<td class="' + netCls + '">' + netText + '</td>'
+                + '<td><div class="settle-flow">' + flow + '</div></td>'
+                + '</tr>';
+        }).join('');
+
+        var payers = Object.keys(outMap).length;
+        var takers = Object.keys(inMap).length;
+        advice.innerText = '全部账单合计 ' + money(settlement.total) + '，' + settlement.memberCount
+            + ' 人各应摊 ' + money(settlement.each) + '。下面每人一行，最后一列写清他要收谁的钱，或者要转给谁多少。';
+        note.innerText = transfers.length
+            ? '共 ' + transfers.length + ' 笔转账：' + payers + ' 人要付钱，' + takers + ' 人要收钱，转完就结清。'
+            : '每个人的垫付和应摊正好相等，不用转账。';
+    }
+
+    function clearErrors() {
+        ['err-name', 'err-money', 'err-payer', 'err-split'].forEach(function (id) {
+            document.getElementById(id).innerText = '';
+        });
+    }
+
+    function openAdd() {
+        clearErrors();
+        document.getElementById('b_name').value = '';
+        document.getElementById('b_money').value = '';
+        document.getElementById('b_remark').value = '';
+        document.getElementById('b_date').value = todayStr();
+        document.getElementById('b_split').value = members.length || 6;
+        fillPayerOptions();
+        openMask();
+    }
+
+    function saveBill() {
+        clearErrors();
+        var name = val('b_name');
+        var category = val('b_category');
+        var moneyStr = val('b_money');
+        var payer = val('b_payer');
+        var splitStr = val('b_split');
+        var billDate = val('b_date');
+        var remark = val('b_remark');
+        var ok = true;
+
+        if (!name) { document.getElementById('err-name').innerText = '消费名称不能为空'; ok = false; }
+        if (!isMoney(moneyStr) || Number(moneyStr) <= 0) { document.getElementById('err-money').innerText = '金额需为大于 0 的数字'; ok = false; }
+        if (!payer) { document.getElementById('err-payer').innerText = '请选择垫付人'; ok = false; }
+        if (!isPositiveInt(splitStr)) { document.getElementById('err-split').innerText = '分摊人数需为正整数'; ok = false; }
+        if (!ok) return;
+
+        apiPost('/api/bill/add', {
+            dormId: myDormId(), name: name, category: category, money: Number(moneyStr),
+            payer: payer, splitCount: Number(splitStr), billDate: billDate || todayStr(), remark: remark
+        }).then(function () {
+            closeMask();
+            toast('记账成功');
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    // 一句话记账：后端按“金额 + 成员姓名”规则解析，结果只回填表单，确认后再入库
+    function parseQuick() {
+        var text = val('quick-text');
+        if (!text) { toast('先写一句话，例如：买洗衣液 24 元 张三付'); return; }
+        apiPost('/api/bill/parse', { text: text }).then(function (data) {
+            openAdd();
+            document.getElementById('b_name').value = data.name || '';
+            document.getElementById('b_money').value = data.money != null ? data.money : '';
+            if (data.payer) {
+                document.getElementById('b_payer').value = data.payer;
+            }
+            toast(data.tip || '已识别，请核对后保存');
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    function del(id) {
+        if (!confirmDel()) return;
+        apiDelete('/api/bill/delete/' + id).then(function () {
+            toast('删除成功');
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    loadAll();
+</script>
+<div class="toast" id="toast"></div>
+</body>
+</html>

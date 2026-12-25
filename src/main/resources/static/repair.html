@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>宿舍报修</title>
+    <link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div id="loading-mask">
+    <div class="loading-spinner"></div>
+    <div class="loading-text">数据加载中...</div>
+</div>
+
+<div class="layout">
+    <aside class="aside">
+        <div class="aside-head">宿舍小管家</div>
+        <nav class="menu">
+            <div class="menu-item" data-page="home" onclick="goPage('home')">首页概览</div>
+            <div class="menu-item" data-page="member" onclick="goPage('member')">宿舍成员</div>
+            <div class="menu-item" data-page="goods" onclick="goPage('goods')">公共物资</div>
+            <div class="menu-item" data-page="bill" onclick="goPage('bill')">AA记账</div>
+            <div class="menu-item" data-page="duty" onclick="goPage('duty')">值日排班</div>
+            <div class="menu-item" data-page="repair" onclick="goPage('repair')">宿舍报修</div>
+        </nav>
+        <div class="aside-foot"></div>
+    </aside>
+    <main class="main">
+        <div class="breadcrumb">首页 / 宿舍报修</div>
+
+        <div class="stat-row">
+            <div class="stat-card"><div class="stat-label">待处理</div><div class="stat-num" id="stat-wait">0</div><div class="stat-sub">等受理方接单</div></div>
+            <div class="stat-card"><div class="stat-label">处理中</div><div class="stat-num" id="stat-doing">0</div><div class="stat-sub">师傅已对接</div></div>
+            <div class="stat-card"><div class="stat-label">已完工</div><div class="stat-num" id="stat-done">0</div><div class="stat-sub">可留作维修记录</div></div>
+            <div class="stat-card"><div class="stat-label">已超时</div><div class="stat-num" id="stat-late">0</div><div class="stat-sub">超过承诺时限</div></div>
+        </div>
+
+        <div class="card">
+            <div class="summary-title">报修报给谁</div>
+            <div class="summary-panel" id="repair-advice">数据加载中...</div>
+            <div class="rule-line">
+                按问题类型自动分派，提交后受理方和时限就写在这张单子上：<br>
+                <b>水电</b>（漏水、跳闸）→ 后勤水电班（先到宿管登记），2 小时内响应<br>
+                <b>电器</b>（灯管、插座、空调）→ 后勤电工班，4 小时内响应<br>
+                <b>门窗</b>（门锁、玻璃、纱窗）→ 后勤维修班（先到宿管登记），24 小时内响应<br>
+                <b>家具</b>（床板、柜门、桌椅）→ 后勤维修班，48 小时内响应<br>
+                <b>网络</b>（网口、无线）→ 校园网服务中心，12 小时内响应<br>
+                <b>其他</b> → 宿管值班室，24 小时内响应
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="page-title">宿舍报修管理</div>
+            <div class="toolbar">
+                <button type="button" class="btn btn-primary btn-sm" onclick="openAdd()">+ 提交报修</button>
+                <span style="font-size:13px;color:#888;">提交时按类型自动带出受理方，受理人一栏由师傅或宿管填写</span>
+            </div>
+            <table>
+                <thead><tr><th>报修标题</th><th>类型</th><th>受理方</th><th>响应时限</th><th>提交人</th><th>提交时间</th><th>状态</th><th>处理人</th><th>操作</th></tr></thead>
+                <tbody id="table-body"></tbody>
+            </table>
+        </div>
+    </main>
+</div>
+
+<div class="mask" id="mask">
+    <div class="dialog">
+        <div class="dialog-title">提交报修</div>
+        <div class="form-item">
+            <label>报修标题</label>
+            <input id="r_title" placeholder="如：阳台灯管闪烁">
+            <div class="field-error" id="err-title"></div>
+        </div>
+        <div class="form-item"><label>报修类型</label>
+            <select id="r_type" onchange="refreshAssign()">
+                <option>水电</option><option>电器</option><option>门窗</option><option>家具</option><option>网络</option><option>其他</option>
+            </select>
+        </div>
+        <div class="form-item">
+            <label>报修详情</label>
+            <textarea id="r_content" rows="3" placeholder="说清位置和现象，如：阳台顶灯频繁闪烁"></textarea>
+        </div>
+        <div class="tip" id="assign-preview"></div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-plain" onclick="closeMask()">取消</button>
+            <button type="button" class="btn btn-primary" onclick="saveRepair()">提交</button>
+        </div>
+    </div>
+</div>
+
+<div class="mask" id="handle-mask">
+    <div class="dialog">
+        <div class="dialog-title" id="handle-title">受理报修</div>
+        <div class="tip" id="handle-info"></div>
+        <div class="form-item">
+            <label>处理人</label>
+            <input id="h_handler" placeholder="如：水电班 王师傅">
+            <div class="field-error" id="err-handler"></div>
+        </div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-plain" onclick="closeHandle()">取消</button>
+            <button type="button" class="btn btn-primary" onclick="saveHandle()">确认</button>
+        </div>
+    </div>
+</div>
+<script src="common.js"></script>
+<script>
+    requireLogin();
+    renderShell('repair');
+
+    var repairs = [];
+    var handleId = null;
+    var handleStatus = 1;
+
+    function loadAll() {
+        showLoading();
+        apiGet('/api/repair/list').then(function (list) {
+            repairs = list || [];
+            render();
+            hideLoading();
+        }, failTip);
+    }
+
+    function statusTag(r) {
+        if (r.status === 0) return '<span class="tag tag-red">待处理</span>';
+        if (r.status === 1) return '<span class="tag tag-blue">处理中</span>';
+        return '<span class="tag tag-green">已完工</span>';
+    }
+
+    function render() {
+        var tb = document.getElementById('table-body');
+        if (!repairs.length) {
+            tb.innerHTML = emptyRow(9, '暂无报修记录');
+        } else {
+            tb.innerHTML = repairs.map(function (r) {
+                var late = r.status !== 2 && isOverdue(r.expectTime);
+                var limitCell = escapeHtml(shortTime(r.expectTime))
+                    + (late ? ' <span class="tag tag-red">已超时</span>' : '');
+                var ops = '';
+                if (r.status === 0) {
+                    ops += '<button type="button" class="btn btn-plain btn-sm" onclick="openHandle(' + r.id + ',1)">受理</button> ';
+                }
+                if (r.status === 1) {
+                    ops += '<button type="button" class="btn btn-plain btn-sm" onclick="openHandle(' + r.id + ',2)">完工</button> ';
+                }
+                if (isLeader()) {
+                    ops += '<button type="button" class="btn btn-plain btn-sm" onclick="del(' + r.id + ')">删除</button>';
+                }
+                if (!ops) { ops = '<span style="color:#aaa;">-</span>'; }
+                return '<tr>'
+                    + '<td>' + escapeHtml(r.title) + '<div class="cell-sub">' + escapeHtml(r.content || '') + '</div></td>'
+                    + '<td>' + escapeHtml(r.type || '其他') + '</td>'
+                    + '<td>' + escapeHtml(r.assignee || '宿管值班室') + '</td>'
+                    + '<td>' + limitCell + '</td>'
+                    + '<td>' + escapeHtml(r.submitUser || '-') + '</td>'
+                    + '<td>' + escapeHtml(shortTime(r.submitTime)) + '</td>'
+                    + '<td>' + statusTag(r) + '</td>'
+                    + '<td>' + escapeHtml(r.handler || '-') + '</td>'
+                    + '<td>' + ops + '</td>'
+                    + '</tr>';
+            }).join('');
+        }
+
+        var wait = repairs.filter(function (r) { return r.status === 0; }).length;
+        var doing = repairs.filter(function (r) { return r.status === 1; }).length;
+        var doneCount = repairs.filter(function (r) { return r.status === 2; }).length;
+        var lateCount = repairs.filter(function (r) { return r.status !== 2 && isOverdue(r.expectTime); }).length;
+        document.getElementById('stat-wait').innerText = wait + ' 条';
+        document.getElementById('stat-doing').innerText = doing + ' 条';
+        document.getElementById('stat-done').innerText = doneCount + ' 条';
+        document.getElementById('stat-late').innerText = lateCount + ' 条';
+        document.getElementById('repair-advice').innerText = repairSummaryText(repairs);
+    }
+
+    // 提交前按类型预览受理方与时限，和后端规则一致
+    function refreshAssign() {
+        var type = val('r_type') || '其他';
+        var rule = REPAIR_RULES[type] || REPAIR_RULES['其他'];
+        document.getElementById('assign-preview').innerText = '将提交给：' + rule.assignee
+            + '，承诺 ' + rule.hours + ' 小时内响应。';
+    }
+
+    function openAdd() {
+        document.getElementById('err-title').innerText = '';
+        document.getElementById('r_title').value = '';
+        document.getElementById('r_content').value = '';
+        document.getElementById('r_type').value = '水电';
+        refreshAssign();
+        openMask();
+    }
+
+    function saveRepair() {
+        document.getElementById('err-title').innerText = '';
+        var title = val('r_title');
+        var type = val('r_type');
+        var content = val('r_content');
+        if (!title) { document.getElementById('err-title').innerText = '报修标题不能为空'; return; }
+
+        apiPost('/api/repair/add', {
+            dormId: myDormId(), title: title, type: type,
+            content: content || title, submitUser: me().memberName
+        }).then(function (saved) {
+            closeMask();
+            toast('已提交给 ' + (saved && saved.assignee ? saved.assignee : '受理方'));
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    function openHandle(id, status) {
+        var r = null;
+        for (var i = 0; i < repairs.length; i++) {
+            if (repairs[i].id === id) { r = repairs[i]; break; }
+        }
+        if (!r) return;
+        handleId = id;
+        handleStatus = status;
+        document.getElementById('err-handler').innerText = '';
+        document.getElementById('handle-title').innerText = status === 1 ? '受理报修' : '报修完工';
+        document.getElementById('handle-info').innerText = r.title + '（' + (r.type || '其他') + '→'
+            + (r.assignee || '宿管值班室') + '）';
+        document.getElementById('h_handler').value = r.handler || '';
+        document.getElementById('h_handler').placeholder = status === 1
+            ? '不填则记为 ' + (r.assignee || '宿管值班室')
+            : '完工必须写清谁修的，如：电工班 刘师傅';
+        document.getElementById('handle-mask').classList.add('show');
+    }
+
+    function closeHandle() {
+        document.getElementById('handle-mask').classList.remove('show');
+    }
+
+    function saveHandle() {
+        document.getElementById('err-handler').innerText = '';
+        var handler = val('h_handler');
+        if (handleStatus === 2 && !handler) {
+            document.getElementById('err-handler').innerText = '完工前请填写实际处理人';
+            return;
+        }
+        apiPost('/api/repair/handle', { id: handleId, status: handleStatus, handler: handler }).then(function () {
+            closeHandle();
+            toast(handleStatus === 1 ? '已受理，等待师傅上门' : '已标记完工');
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    function del(id) {
+        if (!confirmDel('删除这条报修记录吗？')) return;
+        apiDelete('/api/repair/delete/' + id).then(function () {
+            toast('删除成功');
+            loadAll();
+        }, function (e) {
+            toast(e.message);
+        });
+    }
+
+    loadAll();
+</script>
+<div class="toast" id="toast"></div>
+</body>
+</html>

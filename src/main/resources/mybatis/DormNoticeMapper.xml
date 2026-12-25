@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dorm.mapper.DormNoticeMapper">
+    <select id="selectByDormId" resultType="DormNotice">
+        select * from dorm_notice where dorm_id = #{dormId} order by time desc, id desc
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into dorm_notice(dorm_id,title,time) values(#{dormId},#{title},#{time})
+    </insert>
+</mapper>

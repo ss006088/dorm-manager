@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dorm.mapper.DormRepairMapper">
+    <select id="selectByDormId" resultType="DormRepair">
+        select * from dorm_repair where dorm_id = #{dormId} order by submit_time desc, id desc
+    </select>
+    <select id="selectById" resultType="DormRepair">
+        select * from dorm_repair where id = #{id}
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into dorm_repair(dorm_id,title,type,content,submit_user,submit_time,status,handler,assignee,expect_time)
+        values(#{dormId},#{title},#{type},#{content},#{submitUser},#{submitTime},#{status},#{handler},#{assignee},#{expectTime})
+    </insert>
+    <update id="updateStatus">
+        update dorm_repair set status=#{status}, handler=#{handler} where id=#{id}
+    </update>
+    <delete id="deleteById">
+        delete from dorm_repair where id=#{id}
+    </delete>
+</mapper>
